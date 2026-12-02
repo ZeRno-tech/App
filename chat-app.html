@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Мой Чат">
+<title>Мой Чат</title>
+<link rel="manifest" href='data:application/manifest+json,{"name":"Мой Чат","short_name":"Мой Чат","start_url":".","display":"standalone","background_color":"%230f1420","theme_color":"%230f1420","icons":[]}'>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(160deg, #0f1420 0%, #1a2340 100%);
+    color:#e8ecf5; overflow:hidden;
+  }
+  #login {
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    justify-content:center; align-items:center; padding:28px; gap:14px; z-index:50;
+    background: linear-gradient(160deg, #0f1420 0%, #1a2340 100%);
+  }
+  .logo { font-size:44px; }
+  #login h1 { font-size:24px; margin-bottom:4px; }
+  #login p.sub { color:#8a94ad; font-size:14px; text-align:center; margin-bottom:10px; }
+  .field { width:100%; max-width:340px; }
+  .field label { display:block; font-size:12px; color:#8a94ad; margin-bottom:5px; }
+  .field input {
+    width:100%; padding:13px 14px; border-radius:12px; border:1px solid #2c3a5e;
+    background:#141c30; color:#e8ecf5; font-size:16px; outline:none;
+  }
+  .field input:focus { border-color:#5b8cff; }
+  #enterBtn {
+    width:100%; max-width:340px; padding:14px; border:none; border-radius:12px;
+    background:linear-gradient(135deg,#5b8cff,#7c5bff); color:#fff; font-size:16px;
+    font-weight:600; cursor:pointer; margin-top:6px;
+  }
+  #enterBtn:active { transform:scale(0.98); }
+  #app { display:none; height:100%; flex-direction:column; }
+  header {
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px; display:flex; align-items:center;
+    gap:10px; background:rgba(15,20,32,0.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid #223052;
+  }
+  header .avatar { font-size:26px; }
+  header .hinfo { flex:1; min-width:0; }
+  header .hinfo b { display:block; font-size:15px; }
+  header .hinfo span { font-size:12px; color:#8a94ad; }
+  #statusDot { width:9px; height:9px; border-radius:50%; background:#ff5c5c; flex-shrink:0; }
+  #statusDot.on { background:#3ddc84; }
+  #chat { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:80%; padding:9px 13px; border-radius:16px; line-height:1.4;
+         word-wrap:break-word; white-space:pre-wrap; font-size:15px; }
+  .msg .who { font-size:11px; opacity:0.75; margin-bottom:3px; }
+  .msg .time { font-size:10px; opacity:0.55; text-align:right; margin-top:3px; }
+  .msg.them { align-self:flex-start; background:#222d4a; border-bottom-left-radius:5px; }
+  .msg.me   { align-self:flex-end;  background:linear-gradient(135deg,#3f6ee8,#5b3fd6); border-bottom-right-radius:5px; }
+  .msg.sys  { align-self:center; background:transparent; color:#8a94ad; font-size:12px; padding:2px; }
+  footer {
+    padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+    background:rgba(15,20,32,0.92); border-top:1px solid #223052;
+    display:flex; gap:8px; align-items:flex-end;
+  }
+  #msgInput {
+    flex:1; padding:12px 14px; border-radius:22px; border:1px solid #2c3a5e;
+    background:#141c30; color:#e8ecf5; font-size:15px; outline:none; resize:none;
+    max-height:110px; min-height:44px; line-height:1.3;
+  }
+  #msgInput:focus { border-color:#5b8cff; }
+  #sendBtn {
+    width:46px; height:46px; border-radius:50%; border:none; flex-shrink:0;
+    background:linear-gradient(135deg,#5b8cff,#7c5bff); color:#fff; font-size:20px; cursor:pointer;
+  }
+  #sendBtn:active { transform:scale(0.92); }
+  #connBanner {
+    display:none; text-align:center; font-size:12px; color:#ffb84d;
+    padding:6px; background:rgba(255,184,77,0.08);
+  }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="logo">💬</div>
+  <h1>Мой Чат</h1>
+  <p class="sub">Придумайте имя и код комнаты.<br>Одинаковый код — общая переписка на всех устройствах.</p>
+  <div class="field"><label>Ваше имя</label><input id="nickInput" maxlength="20" placeholder="Например: Алекс"></div>
+  <div class="field"><label>Код комнаты</label>
+    <input id="roomInput" maxlength="24" placeholder="Например: дом-2026" autocapitalize="off">
+  </div>
+  <button id="enterBtn">Войти в чат</button>
+</div>
+
+<div id="app">
+  <header>
+    <div class="avatar">💬</div>
+    <div class="hinfo"><b id="roomName"></b><span id="subTitle"></span></div>
+    <div id="statusDot"></div>
+  </header>
+  <div id="connBanner">Нет связи с сервером — сообщения уйдут, когда связь появится</div>
+  <div id="chat"></div>
+  <footer>
+    <textarea id="msgInput" rows="1" placeholder="Сообщение..."></textarea>
+    <button id="sendBtn">➤</button>
+  </footer>
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+(function(){
+  var nick='', room='', client=null, connected=false, outQueue=[];
+  var chatEl=document.getElementById('chat');
+  var dot=document.getElementById('statusDot');
+  var banner=document.getElementById('connBanner');
+
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function now(){ var d=new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+  function scroll(){ chatEl.scrollTop = chatEl.scrollHeight; }
+
+  function addMsg(who, text, type){
+    var d=document.createElement('div');
+    if(type==='sys'){ d.className='msg sys'; d.textContent=text; }
+    else {
+      d.className='msg '+(type==='me'?'me':'them');
+      d.innerHTML='<div class="who">'+esc(who)+'</div>'+esc(text)+'<div class="time">'+now()+'</div>';
+    }
+    chatEl.appendChild(d); scroll();
+  }
+
+  function saveHistory(){
+    try{ localStorage.setItem('chat_hist_'+room, JSON.stringify(chatEl._hist||[])); }catch(e){}
+  }
+  function loadHistory(){
+    chatEl.innerHTML=''; chatEl._hist=[];
+    try{
+      chatEl._hist=JSON.parse(localStorage.getItem('chat_hist_'+room)||'[]');
+      chatEl._hist.slice(-100).forEach(function(m){ if(m.t!=='sys') addMsg(m.w,m.x,m.m); });
+    }catch(e){}
+  }
+  function record(who,text,type){
+    chatEl._hist=chatEl._hist||[]; chatEl._hist.push({w:who,x:text,m:type});
+    if(chatEl._hist.length>200) chatEl._hist=chatEl._hist.slice(-100);
+    saveHistory();
+  }
+
+  function sendMsg(){
+    var input=document.getElementById('msgInput');
+    var text=input.value.trim(); if(!text) return;
+    input.value=''; input.style.height='auto';
+    addMsg(nick,text,'me'); record(nick,text,'me');
+    publish({n:nick,x:text,t:'msg',ts:Date.now()});
+  }
+
+  function publish(obj){
+    if(connected && client){
+      client.publish('chat-app/'+room+'/msgs', JSON.stringify(obj));
+    } else { outQueue.push(obj); }
+  }
+
+  function connect(){
+    try{ if(client) client.end(true); }catch(e){}
+    connected=false; dot.classList.remove('on'); banner.style.display='block';
+    document.getElementById('subTitle').textContent='подключение...';
+    client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId:'chat_'+Math.random().toString(16).slice(2,10),
+      keepalive:30, reconnectPeriod:4000, connectTimeout:8000
+    });
+    client.on('connect', function(){
+      connected=true; dot.classList.add('on'); banner.style.display='none';
+      document.getElementById('subTitle').textContent='код: '+room;
+      client.subscribe('chat-app/'+room+'/msgs');
+      publish({n:nick,x:'подключился(ась) к чату',t:'sys',ts:Date.now()});
+      while(outQueue.length){ client.publish('chat-app/'+room+'/msgs', JSON.stringify(outQueue.shift())); }
+    });
+    client.on('message', function(topic, payload){
+      var m; try{ m=JSON.parse(payload.toString()); }catch(e){ return; }
+      if(!m || m.n===nick && m.t!=='sys') return;
+      if(m.t==='msg'){ addMsg(m.n,m.x,'them'); record(m.n,m.x,'them'); }
+      else if(m.t==='sys' && m.n!==nick){ addMsg('',m.n+' '+m.x,'sys'); }
+    });
+    client.on('reconnect', function(){ connected=false; dot.classList.remove('on'); banner.style.display='block'; });
+  }
+
+  document.getElementById('enterBtn').addEventListener('click', function(){
+    nick=document.getElementById('nickInput').value.trim();
+    room=document.getElementById('roomInput').value.trim().toLowerCase().replace(/\s+/g,'-');
+    if(!nick){ document.getElementById('nickInput').focus(); return; }
+    if(!room) room='общая-комната';
+    if(!window.mqtt){ alert('Нужен интернет для первого запуска. Проверьте подключение и попробуйте снова.'); return; }
+    document.getElementById('login').style.display='none';
+    document.getElementById('app').style.display='flex';
+    document.getElementById('roomName').textContent='Комната: '+room;
+    loadHistory();
+    connect();
+  });
+  document.getElementById('roomInput').addEventListener('keydown', function(e){
+    if(e.key==='Enter') document.getElementById('enterBtn').click();
+  });
+  document.getElementById('sendBtn').addEventListener('click', sendMsg);
+  document.getElementById('msgInput').addEventListener('keydown', function(e){
+    if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
+  });
+  document.getElementById('msgInput').addEventListener('input', function(e){
+    e.target.style.height='auto'; e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';
+  });
+  // восстановление последнего входа
+  try{
+    var last=JSON.parse(localStorage.getItem('chat_last')||'null');
+    if(last && last.nick){ document.getElementById('nickInput').value=last.nick; }
+  }catch(e){}
+  document.getElementById('enterBtn').addEventListener('click', function(){
+    try{ localStorage.setItem('chat_last', JSON.stringify({nick:nick})); }catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
